@@ -36,43 +36,71 @@ export const Results = () => {
     const recipientPageTitle = mode === "creatorMode" ? 'Share your Pretty Ticket!' : `You've received a Pretty Ticket! Check it out now to prepare for your event.`;
 
     const [shareBtnCopy, setShareBtnCopy] = useState("Share")
-    const [tinyURL, setTinyURL] = useState(sessionStorage.getItem('tinyURL'));
-    const [hasCopiedTinyUrl, setHasCopiedTinyURL] = useState(false);
+    const [hasCopiedLink, setHasCopiedLink] = useState(false);
+    const [tinyURL, setTinyURL] = useState<string | null>(null);
+    const [tinyURLStatus, setTinyURLStatus] = useState<"idle" | "loading" | "error">("idle");
+    const [hasCopiedTinyURL, setHasCopiedTinyURL] = useState(false);
 
-    const handleFetchTinyURL = async () => {
-        const res = await fetchTinyURL()
-        if (res) {
-            setTinyURL(res.data.tiny_url)
-            navigator.clipboard.writeText(res.data.tiny_url);
-        } else {
-            setShareBtnCopy("Error Creating TinyURL");
+    const shareURL = window.location.href.replace("creatorMode", "recipientMode");
+
+    const handleCopyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(shareURL);
+            setHasCopiedLink(true);
+        } catch (error) {
+            console.error('Error copying link:', error);
+            setShareBtnCopy("Couldn't copy link");
         }
     }
 
-    const handleCopyClick = (tinyURL: string) => {
-        navigator.clipboard.writeText(tinyURL).then(() => setHasCopiedTinyURL(true)
-        );
-        setHasCopiedTinyURL(true)
-        console.log(`Copied to clipboard: ${tinyURL}`)
+    const copyTinyURL = async (url: string) => {
+        try {
+            await navigator.clipboard.writeText(url);
+            setHasCopiedTinyURL(true);
+        } catch (error) {
+            // Clipboard writes can be refused after an await (e.g. Safari); the link is still shown to copy by hand.
+            console.error('Error copying TinyURL:', error);
+        }
+    }
+
+    const handleCreateTinyURL = async () => {
+        setTinyURLStatus("loading");
+        const url = await fetchTinyURL(shareURL);
+        if (url) {
+            setTinyURL(url);
+            setTinyURLStatus("idle");
+            copyTinyURL(url);
+        } else {
+            setTinyURLStatus("error");
+        }
     }
 
     useEffect(() => {
         window.scrollTo(0, 0);
     }, []);
 
+    const buttonClass = "bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300 disabled:scale-100";
+
     const ShareCTA = () => {
         return (
-            <div className='flex mx-auto my-2 pb-3 min-w-[250px]'>
-                {!tinyURL
-                    ? <button disabled={!!tinyURL} className="bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300 disabled:scale-100" onClick={() => { handleFetchTinyURL() }}>
-                        {shareBtnCopy.includes("Share") && <div className='inline-block pr-2'>
+            <div className='flex flex-col gap-3 mx-auto my-2 pb-3 min-w-[250px]'>
+                {!hasCopiedLink
+                    ? <button className={buttonClass} onClick={handleCopyLink}>
+                        {shareBtnCopy === "Share" && <div className='inline-block pr-2'>
                             <img src={ShareIcon} className="-mb-1" width={18} alt="share icon" />
                         </div>}
                         <div className='inline-block'>
                             <p className='text-md font-bold'>{shareBtnCopy}</p>
                         </div>
                     </button>
-                    : <button className="bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300 disabled:scale-100" onClick={() => handleCopyClick(tinyURL)}>{hasCopiedTinyUrl ? <span className='px-6'>Copied to clipboard ✔</span> : tinyURL}</button>}
+                    : <button className={buttonClass} onClick={handleCopyLink}><span className='px-6 font-bold'>Link copied to clipboard ✔</span></button>}
+                {!tinyURL
+                    ? <button className={`${buttonClass} text-sm`} disabled={tinyURLStatus === "loading"} onClick={handleCreateTinyURL}>
+                        {tinyURLStatus === "loading" ? "Creating TinyURL…" : tinyURLStatus === "error" ? "Couldn't create TinyURL. Try again" : "Or create a short TinyURL"}
+                    </button>
+                    : <button className={`${buttonClass} text-sm`} onClick={() => copyTinyURL(tinyURL)}>
+                        {hasCopiedTinyURL ? <span className='px-6'>TinyURL copied ✔ {tinyURL}</span> : tinyURL}
+                    </button>}
             </div>
         )
     }
@@ -113,9 +141,9 @@ export const Results = () => {
                             {mode === "creatorMode" &&
                                 <>
                                     <div style={{ background: '#c6ecd9' }} className='rounded-xl shadow-2xl bg-white px-3 sm:px-4 mx-auto mt-10 sm:my-10 sm:mt-0'>
-                                        <p className="text-xl md:text-2xl font-bold leading-tight text-gray-800 my-4 mx-auto text-center px-4 lg:px-6">{tinyURL ? "Your Free TinyURL to share:" : "Your ticket is ready to send!"}</p>
+                                        <p className="text-xl md:text-2xl font-bold leading-tight text-gray-800 my-4 mx-auto text-center px-4 lg:px-6">{hasCopiedLink || hasCopiedTinyURL ? "Paste the link to send your ticket:" : "Your ticket is ready to send!"}</p>
                                         <ShareCTA />
-                                        {tinyURL && <ThankYouModule />}
+                                        {(hasCopiedLink || hasCopiedTinyURL) && <ThankYouModule />}
                                     </div>
                                 </>
                             }
