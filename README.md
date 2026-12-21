@@ -44,3 +44,4 @@ Set these in Netlify (Site configuration → Environment variables) or a local `
 
 - `OPENAI_API_KEY` (required): used by the functions in `netlify/functions` via the OpenAI Responses API.
 - `OPENAI_MODEL` (optional): overrides the default model (`gpt-6-luna`) without a code change.
+- `TINYURL_API_TOKEN` (optional): used by `netlify/functions/createTinyURL.ts` to make short share links. Without it, the "create a short TinyURL" button shows an error and sharing the full link still works. Replaces the old `REACT_APP_TINYURL_API_KEY`, which shipped the key in the browser bundle.

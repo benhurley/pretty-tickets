@@ -1,45 +1,19 @@
-type TinyUrlResponse = {
-    data: {
-        domain: string;
-        alias: string;
-        deleted: boolean;
-        archived: boolean;
-        analytics: {
-            enabled: boolean;
-            public: boolean;
-        };
-        tags: string[];
-        created_at: string;
-        expires_at: null | string;
-        tiny_url: string;
-        url: string;
-    };
-    code: number;
-    errors: string[];
-};
-
-export const fetchTinyURL = async (): Promise<TinyUrlResponse | null> => {
-    const requestBody = {
-        url: window.location.href.replace("creatorMode", "recipientMode"),
-    };
-
+// Shortens a link through our createTinyURL Netlify function. Returns null on failure.
+export const fetchTinyURL = async (url: string): Promise<string | null> => {
     try {
-        const response = await fetch('https://api.tinyurl.com/create', {
+        const response = await fetch(`${window.location.origin}/.netlify/functions/createTinyURL`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${process.env.REACT_APP_TINYURL_API_KEY}`,
-            },
-            body: JSON.stringify(requestBody),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url }),
         });
 
-        if (response.ok) {
-            return await response.json();
-        } else {
-            console.error('Error shortening URL:', response.status);
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && typeof data.tinyUrl === 'string') {
+            return data.tinyUrl;
         }
+        console.error('Error shortening URL:', response.status, data.error);
     } catch (error) {
-        console.error('Error:', error);
+        console.error('Error shortening URL:', error);
     }
 
     return null;
