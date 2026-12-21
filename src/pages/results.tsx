@@ -1,7 +1,6 @@
 import Ticket from "../components/organisms/ticket";
 import { Link, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { fetchTinyURL } from '../helpers/fetchTinyURL';
 import { isValidInput } from '../helpers/isValidInput';
 import ShareIcon from '../components/atoms/shareIcon.webp';
 import { AddToCalendarButton } from 'add-to-calendar-button-react';
@@ -36,24 +35,18 @@ export const Results = () => {
     const recipientPageTitle = mode === "creatorMode" ? 'Share your Pretty Ticket!' : `You've received a Pretty Ticket! Check it out now to prepare for your event.`;
 
     const [shareBtnCopy, setShareBtnCopy] = useState("Share")
-    const [tinyURL, setTinyURL] = useState(sessionStorage.getItem('tinyURL'));
-    const [hasCopiedTinyUrl, setHasCopiedTinyURL] = useState(false);
+    const [hasCopiedLink, setHasCopiedLink] = useState(false);
 
-    const handleFetchTinyURL = async () => {
-        const res = await fetchTinyURL()
-        if (res) {
-            setTinyURL(res.data.tiny_url)
-            navigator.clipboard.writeText(res.data.tiny_url);
-        } else {
-            setShareBtnCopy("Error Creating TinyURL");
+    // TinyURL now blocks requests from other sites, so for now we share the full recipient link.
+    const handleCopyLink = async () => {
+        const shareURL = window.location.href.replace("creatorMode", "recipientMode");
+        try {
+            await navigator.clipboard.writeText(shareURL);
+            setHasCopiedLink(true);
+        } catch (error) {
+            console.error('Error copying link:', error);
+            setShareBtnCopy("Couldn't copy link");
         }
-    }
-
-    const handleCopyClick = (tinyURL: string) => {
-        navigator.clipboard.writeText(tinyURL).then(() => setHasCopiedTinyURL(true)
-        );
-        setHasCopiedTinyURL(true)
-        console.log(`Copied to clipboard: ${tinyURL}`)
     }
 
     useEffect(() => {
@@ -63,16 +56,16 @@ export const Results = () => {
     const ShareCTA = () => {
         return (
             <div className='flex mx-auto my-2 pb-3 min-w-[250px]'>
-                {!tinyURL
-                    ? <button disabled={!!tinyURL} className="bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300 disabled:scale-100" onClick={() => { handleFetchTinyURL() }}>
-                        {shareBtnCopy.includes("Share") && <div className='inline-block pr-2'>
+                {!hasCopiedLink
+                    ? <button className="bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300" onClick={handleCopyLink}>
+                        {shareBtnCopy === "Share" && <div className='inline-block pr-2'>
                             <img src={ShareIcon} className="-mb-1" width={18} alt="share icon" />
                         </div>}
                         <div className='inline-block'>
                             <p className='text-md font-bold'>{shareBtnCopy}</p>
                         </div>
                     </button>
-                    : <button className="bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300 disabled:scale-100" onClick={() => handleCopyClick(tinyURL)}>{hasCopiedTinyUrl ? <span className='px-6'>Copied to clipboard ✔</span> : tinyURL}</button>}
+                    : <button className="bg-white mx-auto px-6 py-1 rounded-2xl text-md shadow-xl transform hover:scale-105 transition-transform duration-300" onClick={handleCopyLink}><span className='px-6 font-bold'>Link copied to clipboard ✔</span></button>}
             </div>
         )
     }
@@ -113,9 +106,9 @@ export const Results = () => {
                             {mode === "creatorMode" &&
                                 <>
                                     <div style={{ background: '#c6ecd9' }} className='rounded-xl shadow-2xl bg-white px-3 sm:px-4 mx-auto mt-10 sm:my-10 sm:mt-0'>
-                                        <p className="text-xl md:text-2xl font-bold leading-tight text-gray-800 my-4 mx-auto text-center px-4 lg:px-6">{tinyURL ? "Your Free TinyURL to share:" : "Your ticket is ready to send!"}</p>
+                                        <p className="text-xl md:text-2xl font-bold leading-tight text-gray-800 my-4 mx-auto text-center px-4 lg:px-6">{hasCopiedLink ? "Paste the link to send your ticket:" : "Your ticket is ready to send!"}</p>
                                         <ShareCTA />
-                                        {tinyURL && <ThankYouModule />}
+                                        {hasCopiedLink && <ThankYouModule />}
                                     </div>
                                 </>
                             }
